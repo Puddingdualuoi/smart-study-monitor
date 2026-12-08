@@ -1,13 +1,13 @@
 from PySide6.QtWidgets import QMainWindow, QTabWidget, QWidget
 
-class MainWindows(QMainWindow):
+class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Smart Study Monitor")
         self.setMinimumSize(1000, 650)
         
         self.tabs = QTabWidget()
-        self.monitor_tab = QTabWidget()
+        self.monitor_tab = QWidget()
         self.history_tab = QWidget()
         self.settings_tab = QWidget()
         
