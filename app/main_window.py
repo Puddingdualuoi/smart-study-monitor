@@ -1,10 +1,16 @@
-from PySide6.QtWidgets import QMainWindow, QTabWidget, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,QSizePolicy, QTabWidget, QVBoxLayout, QWidget,)
+from app.utils import bgr_to_qimage, read_image
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Smart Study Monitor")
         self.setMinimumSize(1000, 650)
+        self.original_image = None
+        self.current_pixmap = None
         
         self.tabs = QTabWidget()
         self.monitor_tab = QWidget()
@@ -16,4 +22,52 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.settings_tab, "Settings")
         
         self.setCentralWidget(self.tabs)
+        self.build_monitor_tab()
+        
+    def build_monitor_tab(self):
+        self.image_label = QLabel("Open an image to start")
+        self.image_label.setAlignment(Qt.AlignCenter)
+        self.image_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
+        self.image_label.setStyleSheet("background-color: #eeeeee;")
+        
+        self.open_button = QPushButton("Open image")
+        self.open_button.clicked.connect(self.open_image)
+        
+        button_row = QHBoxLayout()
+        button_row.addWidget(self.open_button)
+        button_row.addStretch()
+        
+        left_column = QVBoxLayout()
+        left_column.addWidget(self.image_label, stretch=1)
+        left_column.addLayout(button_row)
+        
+        main_layout = QHBoxLayout(self.monitor_tab)
+        main_layout.setContentsMargins(16,16,16,16)
+        main_layout.setSpacing(16)
+        main_layout.addLayout(left_column, stretch=1)
+        
+    def open_image(self):
+        path, _= QFileDialog.getOpenFileName(self, "Open image", "", "Images (*.jpg *.jpeg *.png)")
+        if not path:
+            return
+        image = read_image(path)
+        if image is None:
+            QMessageBox.warning(self,"Cannot open file","This file is not a valid image.")
+            return
+        self.original_image=image
+        self.show_image(image)
+    def show_image(self, image):
+        self.current_pixmap=QPixmap.fromImage(bgr_to_qimage(image))
+        self.update_image_label()
+    def update_image_label(self):
+        if self.current_pixmap is None:
+            return
+        scaled = self.current_pixmap.scaled(self.image_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        self.image_label.setPixmap(scaled)
+        
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.update_image_label()
+        
+               
         
