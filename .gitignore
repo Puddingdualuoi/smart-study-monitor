@@ -1,0 +1,4 @@
+.venv/
+*.pt
+data.db
+__pycache__/
