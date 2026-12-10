@@ -27,13 +27,17 @@ def class_color(name):
 
 def draw_detections(frame, detections):
     out = frame.copy()
+    h, w = out.shape[:2]
+    scale = max(1, max(h, w)/1000)
+    thick = max(2, int(2*scale))
     for det in detections:
         x1, y1, x2, y2 = det["box"]
         color = class_color(det["cls"])
-        cv2.rectangle(out, (x1,y1), (x2, y2), color, 2)
+        cv2.rectangle(out, (x1,y1), (x2, y2), color, thick)
         label = f'{det["cls"]} {det["conf"]:.2f}'
-        (tw, th), _=cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6, 2)
-        cv2.rectangle(out, (x1, y1-th-6), (x1+tw, y1), color, -1)
-        cv2.putText(out, label, (x1, y1-4), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255,255,255),2)
+        (tw, th), _=cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.6*scale, thick)
+        ty = max(y1, th + 6) 
+        cv2.rectangle(out, (x1, ty-th-6), (x1+tw, ty), color, -1)
+        cv2.putText(out, label, (x1, ty-4), cv2.FONT_HERSHEY_SIMPLEX, 0.6*scale, (255,255,255),thick)
     return out
 
