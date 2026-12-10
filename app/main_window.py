@@ -1,7 +1,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,QSizePolicy, QTabWidget, QVBoxLayout, QWidget,)
-from app.utils import bgr_to_qimage, read_image
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy, QTabWidget, QVBoxLayout, QWidget,)
+from app.detector import Detector
+from app.utils import bgr_to_qimage, draw_detections, read_image
 
 
 class MainWindow(QMainWindow):
@@ -11,6 +12,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 650)
         self.original_image = None
         self.current_pixmap = None
+        self.detector = Detector("yolo11n.pt")
+        self.detections=[]
         
         self.tabs = QTabWidget()
         self.monitor_tab = QWidget()
@@ -45,6 +48,16 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(16,16,16,16)
         main_layout.setSpacing(16)
         main_layout.addLayout(left_column, stretch=1)
+        self.object_list = QListWidget()
+        
+        right_panel= QWidget()
+        right_panel.setFixedWidth(280)
+        right_column = QVBoxLayout(right_panel)
+        right_column.setContentsMargins(0,0,0,0)
+        right_column.addWidget(QLabel("Detected objects"))
+        right_column.addWidget(self.object_list)
+        
+        main_layout.addWidget(right_panel)
         
     def open_image(self):
         path, _= QFileDialog.getOpenFileName(self, "Open image", "", "Images (*.jpg *.jpeg *.png)")
@@ -55,7 +68,17 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self,"Cannot open file","This file is not a valid image.")
             return
         self.original_image=image
-        self.show_image(image)
+        self.run_detection()
+    def run_detection(self):
+        if self.original_image is None:
+            return
+        self.detections = self.detector.detect(self.original_image,conf=0.5)
+        drawn = draw_detections(self.original_image, self.detections)
+        self.show_image(drawn)
+        
+        self.object_list.clear()
+        for det in self.detections:
+            self.object_list.addItem(f'{det["cls"]} {det["conf"]:.2f}')
     def show_image(self, image):
         self.current_pixmap=QPixmap.fromImage(bgr_to_qimage(image))
         self.update_image_label()
