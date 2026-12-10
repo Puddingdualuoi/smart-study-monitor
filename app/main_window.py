@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy, QTabWidget, QVBoxLayout, QWidget,)
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget,)
 from app.detector import Detector
 from app.utils import bgr_to_qimage, draw_detections, read_image
 
@@ -36,9 +36,20 @@ class MainWindow(QMainWindow):
         self.open_button = QPushButton("Open image")
         self.open_button.clicked.connect(self.open_image)
         
+        self.conf_label = QLabel("Confidence: 0.50")
+        self.conf_slider = QSlider(Qt.Horizontal)
+        self.conf_slider.setRange(10,90)
+        self.conf_slider.setValue(50)
+        self.conf_slider.setFixedWidth(240)
+        self.conf_slider.valueChanged.connect(self.on_conf_changed)
+        
+        
+        
         button_row = QHBoxLayout()
         button_row.addWidget(self.open_button)
         button_row.addStretch()
+        button_row.addWidget(self.conf_label)
+        button_row.addWidget(self.conf_slider)
         
         left_column = QVBoxLayout()
         left_column.addWidget(self.image_label, stretch=1)
@@ -69,10 +80,16 @@ class MainWindow(QMainWindow):
             return
         self.original_image=image
         self.run_detection()
+        
+    def on_conf_changed(self, value):
+        self.conf_label.setText(f"Confidence: {value / 100:.2f}")
+        self.run_detection()
+        
+        
     def run_detection(self):
         if self.original_image is None:
             return
-        self.detections = self.detector.detect(self.original_image,conf=0.5)
+        self.detections = self.detector.detect(self.original_image,conf= self.conf_slider.value()/100)
         drawn = draw_detections(self.original_image, self.detections)
         self.show_image(drawn)
         
