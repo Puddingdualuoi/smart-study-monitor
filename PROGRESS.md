@@ -11,8 +11,8 @@ Daily progress for the Smart Study Monitor project.
 | Day | Date | Features | Status | Video |
 |---|---|---|---|---|
 | 1 | Tue 08/12/2026 | Project setup, main window, R1 | ✅ Done | `Day1: 8/12/2026` in the Drive folder |
-| 2 | Wed 09/12/2026 | R2, R3, R4, R5 | ⬜ Planned | – |
-| 3 | Thu 10/12/2026 | R6, R7 | ⬜ Planned | – |
+| 2–3 | Wed 09/12 – Fri 11/12/2026 | R2, R3, R4, R5 | ✅ Done | `Day2-3: 10-11/12/2026` in the Drive folder |
+| 3 | Fri 11/12/2026 | R6, R7 | 🟡 In progress | – |
 | 4 | Fri 11/12/2026 | R8, R9, R10, README | ⬜ Planned | – |
 
 ## Required features
@@ -20,10 +20,10 @@ Daily progress for the Smart Study Monitor project.
 | # | Feature | Status | Day |
 |---|---|---|---|
 | R1 | Open image | ✅ | 1 |
-| R2 | Detect on image | ⬜ | |
-| R3 | Confidence slider | ⬜ | |
-| R4 | Live camera | ⬜ | |
-| R5 | FPS counter | ⬜ | |
+| R2 | Detect on image | ✅ | 2–3 |
+| R3 | Confidence slider | ✅ | 2–3 |
+| R4 | Live camera | ✅ | 2–3 |
+| R5 | FPS counter | ✅ | 2–3 |
 | R6 | Phone alert | ⬜ | |
 | R7 | Session stats | ⬜ | |
 | R8 | Save sessions | ⬜ | |
@@ -54,3 +54,32 @@ Daily progress for the Smart Study Monitor project.
 - `pip freeze > requirements.txt` in PowerShell saved the file as UTF-16; rewrote it as plain text.
 
 **Next:** YOLO detector, bounding boxes and detection list (R2), confidence slider (R3).
+
+---
+
+## Day 2–3 — Wed 09/12 to Fri 11/12/2026
+
+**Done**
+- **R2 – Detect on image:** `Detector` class wraps YOLO (`yolo11n.pt`) and returns a plain list of `{cls, conf, box}`. Boxes and labels are drawn with one colour per class; line width and font size scale with the image size so labels stay readable on large phone photos. A list on the right shows every detected object.
+- **R3 – Confidence slider:** slider from 0.10 to 0.90; moving it re-runs detection on the original image and hides objects below the threshold.
+- **R4 – Live camera:** `CameraWorker` (`QThread`) reads the webcam, runs detection and sends each finished frame to the window through the `frame_ready` signal, so the window never freezes. Start / Stop buttons enable and disable correctly. Missing camera shows a clear message. Closing the window stops the thread and releases the camera first.
+- **R5 – FPS counter:** counted in the worker and updated once per second (about 12–15 FPS on my laptop CPU).
+- 11 test photos taken with my webcam in `test_images/`.
+
+**Commits**
+- `0a5e13f` Add YOLO detector class
+- `58414a2` Draw detection boxes and labels
+- `001599b` Scale box and label size to image size
+- `a5b0e66` Show detections and object list on image
+- `bd6ab33` Add confidence slider
+- `6aa748d` Add live camera with worker thread
+- `e8cc97c` Add FPS counter
+
+**Demo video:** git log, opening three test photos, moving the slider from 0.10 to 0.90 (a hand is detected as "hot dog" at 0.10), live camera with FPS and a phone detected, moving the slider and maximising the window while the camera runs, Stop.
+
+**Problems and fixes**
+- Labels were almost invisible on 4000 px phone photos because the font size was fixed in pixels; now it scales with the image size.
+- Race condition: pressing Stop while the webcam was still opening (about 8 s) could freeze the app, because `run()` set `running = True` after `stop()` had set it to `False`. Fixed by setting `running = True` as the first line of `run()`.
+- Adding `stats` to the signal requires changing three places together: the `Signal(...)` declaration, `emit(...)`, and the slot parameters.
+
+**Next:** FocusTracker state machine and alert sound (R6), session stats (R7).
