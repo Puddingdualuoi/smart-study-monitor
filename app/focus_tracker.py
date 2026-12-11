@@ -12,10 +12,16 @@ class FocusTracker:
         self.state = NO_PERSON
         self.phone_since = None
         self.last_phone_time = None
+        self.last_update = None
+        self.total_sec = 0.0
+        self.focused_sec = 0.0
+        self.phone_sec = 0.0
+        self.alerts = 0
         
     def update(self, detections, now = None):
         if now is None:
             now = time.time()
+        prev = self.state
         names = [d["cls"] for d in detections]
         has_person = "person" in names
         
@@ -35,6 +41,16 @@ class FocusTracker:
                 self.state = ALERT
             else:
                 self.state = PHONE_SEEN
+        if self.state == ALERT and prev != ALERT:
+            self.alerts +=1
+        if self.last_update is not None:
+            dt = now - self.last_update
+            self.total_sec +=dt
+            if prev == FOCUSED:
+                self.focused_sec += dt                 
+            elif prev in (PHONE_SEEN, ALERT):
+                self.phone_sec+= dt          
+        self.last_update = now
         return self.state
     
     

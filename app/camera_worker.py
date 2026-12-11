@@ -40,7 +40,15 @@ class CameraWorker(QThread):
                 frame_count = 0
                 last_time = now
             state = self.tracker.update(detections, now)
-            self.frame_ready.emit(drawn, detections, {"fps": fps, "state": state})
+            stats = {
+                "fps": fps,
+                "state": state,
+                "total_sec": self.tracker.total_sec,
+                "focused_sec": self.tracker.focused_sec,
+                "phone_sec": self.tracker.phone_sec,
+                "alerts": self.tracker.alerts,
+            }
+            self.frame_ready.emit(drawn, detections, stats)
             
             
         cap.release()

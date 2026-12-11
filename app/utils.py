@@ -40,4 +40,6 @@ def draw_detections(frame, detections):
         cv2.rectangle(out, (x1, ty-th-6), (x1+tw, ty), color, -1)
         cv2.putText(out, label, (x1, ty-4), cv2.FONT_HERSHEY_SIMPLEX, 0.6*scale, (255,255,255),thick)
     return out
-
+def format_duration(seconds):
+    seconds = int(seconds)
+    return f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"

@@ -5,7 +5,7 @@ from PySide6.QtMultimedia import QSoundEffect
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget,)
 from app.detector import Detector
 from app.camera_worker import CameraWorker
-from app.utils import bgr_to_qimage, draw_detections, read_image
+from app.utils import bgr_to_qimage, draw_detections, format_duration ,read_image
 
 STATUS_COLORS = {
     "FOCUSED": ("#2e7d32", "white"),
@@ -97,6 +97,11 @@ class MainWindow(QMainWindow):
         self.fps_label = QLabel("FPS: --")
         right_column.addWidget(self.fps_label)
         
+        self.stats_label = QLabel()
+        right_column.addWidget(self.stats_label)
+        self.show_session_stats({"total_sec": 0, "focused_sec": 0, "phone_sec": 0, "alerts": 0})
+        
+        
         right_column.addWidget(QLabel("Detected objects"))
         right_column.addWidget(self.object_list)
         
@@ -181,6 +186,7 @@ class MainWindow(QMainWindow):
             self.alert_sound.stop()
         self.last_state = state
         self.set_status(state)
+        self.show_session_stats(stats)
         
         
     
@@ -197,4 +203,10 @@ class MainWindow(QMainWindow):
         self.status_label.setText(state)
         self.status_label.setStyleSheet(f"background-color: {bg}; color: {fg}; border-radius: 8px;" " font-size: 16px; font-weight: bold;")
         
-      
+    def show_session_stats(self, stats):
+        self.stats_label.setText(
+            f"Total time: {format_duration(stats['total_sec'])}\n"
+            f"Focused: {format_duration(stats['focused_sec'])}\n"
+            f"Phone: {format_duration(stats['phone_sec'])}\n"
+            f"Alerts: {stats['alerts']}"
+        )
