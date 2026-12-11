@@ -1,10 +1,19 @@
-from PySide6.QtCore import Qt
+from pathlib import Path
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap
+from PySide6.QtMultimedia import QSoundEffect
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget,)
 from app.detector import Detector
 from app.camera_worker import CameraWorker
 from app.utils import bgr_to_qimage, draw_detections, read_image
 
+STATUS_COLORS = {
+    "FOCUSED": ("#2e7d32", "white"),
+    "PHONE SEEN": ("#f9a825", "black"),
+    "ALERT": ("#c62828", "white"),
+    "NO PERSON": ("#757575", "white"),
+    "CAMERA OFF": ("#e0e0e0", "#424242"),
+}
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -16,7 +25,11 @@ class MainWindow(QMainWindow):
         self.detector = Detector("yolo11n.pt")
         self.detections=[]
         self.worker = None
-        
+        self.last_state = None
+        self.alert_sound = QSoundEffect()
+        sound_path = Path(__file__).parent.parent / "assets" / "alert.wav"
+        self.alert_sound.setSource(QUrl.fromLocalFile(str(sound_path)))
+        self.alert_sound.setLoopCount(QSoundEffect.Loop.Infinite.value)
         self.tabs = QTabWidget()
         self.monitor_tab = QWidget()
         self.history_tab = QWidget()
@@ -75,6 +88,12 @@ class MainWindow(QMainWindow):
         right_panel.setFixedWidth(280)
         right_column = QVBoxLayout(right_panel)
         right_column.setContentsMargins(0,0,0,0)
+        self.status_label = QLabel()
+        self.status_label.setAlignment(Qt.AlignCenter)
+        self.status_label.setFixedHeight(48)
+        right_column.addWidget(self.status_label)
+        self.set_status("CAMERA OFF")
+        
         self.fps_label = QLabel("FPS: --")
         right_column.addWidget(self.fps_label)
         
@@ -146,12 +165,24 @@ class MainWindow(QMainWindow):
             self.worker = None
         self.set_running(False)
         self.fps_label.setText("FPS: --")
+        self.set_status("CAMERA OFF")
+        self.last_state = None
+        self.alert_sound.stop()
 
     def on_frame_ready(self, image, detections,stats):
         self.detections = detections
         self.show_image(image)
         self.update_object_list(detections)  
         self.fps_label.setText(f"FPS: {stats['fps']:.1f}")
+        state = stats["state"]
+        if state == "ALERT" and self.last_state != "ALERT":
+            self.alert_sound.play()
+        elif state != "ALERT" and self.last_state == "ALERT":
+            self.alert_sound.stop()
+        self.last_state = state
+        self.set_status(state)
+        
+        
     
     def on_camera_failed(self, message):
         QMessageBox.warning(self, "Camera error", message)
@@ -160,5 +191,10 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         self.stop_camera()
         super().closeEvent(event)
+        
+    def set_status(self, state):
+        bg , fg = STATUS_COLORS[state]
+        self.status_label.setText(state)
+        self.status_label.setStyleSheet(f"background-color: {bg}; color: {fg}; border-radius: 8px;" " font-size: 16px; font-weight: bold;")
         
       

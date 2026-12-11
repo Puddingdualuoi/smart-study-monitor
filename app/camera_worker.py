@@ -2,17 +2,21 @@ import time
 import cv2
 from PySide6.QtCore import QThread, Signal
 from app.utils import draw_detections
+from app.focus_tracker import FocusTracker
+
 
 class CameraWorker(QThread):
     frame_ready = Signal(object, list, dict)
     camera_failed = Signal(str)
     
-    def __init__(self, detector, camera_index =0, conf= 0.5):
+    def __init__(self, detector, camera_index =0, conf= 0.5, alert_delay =10):
         super().__init__()
         self.detector = detector
         self.camera_index= camera_index
         self.conf= conf
         self.running = False
+        self.tracker = FocusTracker(alert_delay)
+        
         
     def run(self):
         self.running = True
@@ -35,7 +39,9 @@ class CameraWorker(QThread):
                 fps = frame_count / (now-last_time)
                 frame_count = 0
                 last_time = now
-            self.frame_ready.emit(drawn, detections, {"fps":fps})
+            state = self.tracker.update(detections, now)
+            self.frame_ready.emit(drawn, detections, {"fps": fps, "state": state})
+            
             
         cap.release()
     
