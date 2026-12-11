@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget,)
 from app.detector import Detector
+from app.camera_worker import CameraWorker
 from app.utils import bgr_to_qimage, draw_detections, read_image
 
 
@@ -14,6 +15,7 @@ class MainWindow(QMainWindow):
         self.current_pixmap = None
         self.detector = Detector("yolo11n.pt")
         self.detections=[]
+        self.worker = None
         
         self.tabs = QTabWidget()
         self.monitor_tab = QWidget()
@@ -35,6 +37,12 @@ class MainWindow(QMainWindow):
         
         self.open_button = QPushButton("Open image")
         self.open_button.clicked.connect(self.open_image)
+        self.start_button = QPushButton("Start camera")
+        self.start_button.clicked.connect(self.start_camera)
+        self.stop_button = QPushButton("Stop")
+        self.stop_button.clicked.connect(self.stop_camera)
+        self.stop_button.setEnabled(False)
+        
         
         self.conf_label = QLabel("Confidence: 0.50")
         self.conf_slider = QSlider(Qt.Horizontal)
@@ -47,6 +55,8 @@ class MainWindow(QMainWindow):
         
         button_row = QHBoxLayout()
         button_row.addWidget(self.open_button)
+        button_row.addWidget(self.start_button)
+        button_row.addWidget(self.stop_button)
         button_row.addStretch()
         button_row.addWidget(self.conf_label)
         button_row.addWidget(self.conf_slider)
@@ -83,7 +93,11 @@ class MainWindow(QMainWindow):
         
     def on_conf_changed(self, value):
         self.conf_label.setText(f"Confidence: {value / 100:.2f}")
-        self.run_detection()
+        if self.worker is not None:
+            self.worker.conf = value /100
+        else:
+            self.run_detection()
+            
         
         
     def run_detection(self):
@@ -92,10 +106,7 @@ class MainWindow(QMainWindow):
         self.detections = self.detector.detect(self.original_image,conf= self.conf_slider.value()/100)
         drawn = draw_detections(self.original_image, self.detections)
         self.show_image(drawn)
-        
-        self.object_list.clear()
-        for det in self.detections:
-            self.object_list.addItem(f'{det["cls"]} {det["conf"]:.2f}')
+        self.update_object_list(self.detections)
     def show_image(self, image):
         self.current_pixmap=QPixmap.fromImage(bgr_to_qimage(image))
         self.update_image_label()
@@ -109,5 +120,40 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self.update_image_label()
         
-               
+    def update_object_list(self, detections):
+        self.object_list.clear()
+        for det in detections:
+            self.object_list.addItem(f'{det["cls"]} {det["conf"]:.2f}')
+
+    def set_running(self, running):
+        self.start_button.setEnabled(not running)
+        self.open_button.setEnabled(not running)
+        self.stop_button.setEnabled(running)
+
+    def start_camera(self):
+        self.worker = CameraWorker(self.detector, 0, self.conf_slider.value() / 100)
+        self.worker.frame_ready.connect(self.on_frame_ready)
+        self.worker.camera_failed.connect(self.on_camera_failed)
+        self.worker.start()
+        self.set_running(True)
+
+    def stop_camera(self):
+        if self.worker is not None:
+            self.worker.stop()
+            self.worker = None
+        self.set_running(False)
+
+    def on_frame_ready(self, image, detections):
+        self.detections = detections
+        self.show_image(image)
+        self.update_object_list(detections)  
+    
+    def on_camera_failed(self, message):
+        QMessageBox.warning(self, "Camera error", message)
+        self.stop_camera()
         
+    def closeEvent(self, event):
+        self.stop_camera()
+        super().closeEvent(event)
+        
+      
