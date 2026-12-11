@@ -75,6 +75,9 @@ class MainWindow(QMainWindow):
         right_panel.setFixedWidth(280)
         right_column = QVBoxLayout(right_panel)
         right_column.setContentsMargins(0,0,0,0)
+        self.fps_label = QLabel("FPS: --")
+        right_column.addWidget(self.fps_label)
+        
         right_column.addWidget(QLabel("Detected objects"))
         right_column.addWidget(self.object_list)
         
@@ -142,11 +145,13 @@ class MainWindow(QMainWindow):
             self.worker.stop()
             self.worker = None
         self.set_running(False)
+        self.fps_label.setText("FPS: --")
 
-    def on_frame_ready(self, image, detections):
+    def on_frame_ready(self, image, detections,stats):
         self.detections = detections
         self.show_image(image)
         self.update_object_list(detections)  
+        self.fps_label.setText(f"FPS: {stats['fps']:.1f}")
     
     def on_camera_failed(self, message):
         QMessageBox.warning(self, "Camera error", message)

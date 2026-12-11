@@ -1,9 +1,10 @@
+import time
 import cv2
 from PySide6.QtCore import QThread, Signal
 from app.utils import draw_detections
 
 class CameraWorker(QThread):
-    frame_ready = Signal(object, list)
+    frame_ready = Signal(object, list, dict)
     camera_failed = Signal(str)
     
     def __init__(self, detector, camera_index =0, conf= 0.5):
@@ -19,13 +20,22 @@ class CameraWorker(QThread):
         if not cap.isOpened():
             self.camera_failed.emit(f"Camera {self.camera_index} not found. Check Settings.")
             return
+        frame_count =0
+        last_time = time.time()
+        fps = 0.0
         while self.running:
             ok, frame = cap.read()
             if not ok:
                 break
             detections = self.detector.detect(frame, conf= self.conf)
             drawn = draw_detections(frame, detections)
-            self.frame_ready.emit(drawn, detections)
+            frame_count +=1
+            now = time.time()
+            if now - last_time >=1:
+                fps = frame_count / (now-last_time)
+                frame_count = 0
+                last_time = now
+            self.frame_ready.emit(drawn, detections, {"fps":fps})
             
         cap.release()
     
