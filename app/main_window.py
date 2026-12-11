@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap
@@ -6,7 +7,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMa
 from app.detector import Detector
 from app.camera_worker import CameraWorker
 from app.utils import bgr_to_qimage, draw_detections, format_duration ,read_image
-
+from app.database import Database
 STATUS_COLORS = {
     "FOCUSED": ("#2e7d32", "white"),
     "PHONE SEEN": ("#f9a825", "black"),
@@ -26,6 +27,8 @@ class MainWindow(QMainWindow):
         self.detections=[]
         self.worker = None
         self.last_state = None
+        self.db = Database()
+        self.session_start = None
         self.alert_sound = QSoundEffect()
         sound_path = Path(__file__).parent.parent / "assets" / "alert.wav"
         self.alert_sound.setSource(QUrl.fromLocalFile(str(sound_path)))
@@ -158,6 +161,7 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(running)
 
     def start_camera(self):
+        self.session_start = datetime.now().isoformat(timespec="seconds")
         self.worker = CameraWorker(self.detector, 0, self.conf_slider.value() / 100)
         self.worker.frame_ready.connect(self.on_frame_ready)
         self.worker.camera_failed.connect(self.on_camera_failed)
@@ -167,6 +171,10 @@ class MainWindow(QMainWindow):
     def stop_camera(self):
         if self.worker is not None:
             self.worker.stop()
+            t = self.worker.tracker
+            if t.total_sec > 0:
+                ended = datetime.now().isoformat(timespec="seconds")
+                self.db.save_session(self.session_start, ended, t.total_sec, t.focused_sec, t.phone_sec, t.alerts)
             self.worker = None
         self.set_running(False)
         self.fps_label.setText("FPS: --")
