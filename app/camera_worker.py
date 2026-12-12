@@ -30,6 +30,7 @@ class CameraWorker(QThread):
         while self.running:
             ok, frame = cap.read()
             if not ok:
+                self.camera_failed.emit("Camera stopped sending images. Check the cable.")
                 break
             detections = self.detector.detect(frame, conf= self.conf)
             drawn = draw_detections(frame, detections)

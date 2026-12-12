@@ -25,7 +25,11 @@ class MainWindow(QMainWindow):
         self.original_image = None
         self.current_pixmap = None
         self.settings = load_settings()
-        self.detector = Detector(self.settings["model_path"])
+        try:
+            self.detector = Detector(self.settings["model_path"])
+        except Exception:
+            self.detector = None
+            self.show_model_error()
         self.detections=[]
         self.worker = None
         self.last_state = None
@@ -163,6 +167,9 @@ class MainWindow(QMainWindow):
     def run_detection(self):
         if self.original_image is None:
             return
+        if self.detector is None:
+            self.show_image(self.original_image)
+            return
         self.detections = self.detector.detect(self.original_image,conf= self.conf_slider.value()/100)
         drawn = draw_detections(self.original_image, self.detections)
         self.show_image(drawn)
@@ -191,6 +198,9 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(running)
 
     def start_camera(self):
+        if self.detector is None:
+            self.show_model_error()
+            return
         self.session_start = datetime.now().isoformat(timespec="seconds")
         self.worker = CameraWorker(self.detector, self.settings["camera_index"], self.conf_slider.value() / 100, self.settings["alert_delay"])
         self.worker.frame_ready.connect(self.on_frame_ready)
@@ -230,8 +240,8 @@ class MainWindow(QMainWindow):
         
     
     def on_camera_failed(self, message):
-        QMessageBox.warning(self, "Camera error", message)
         self.stop_camera()
+        QMessageBox.warning(self, "Camera error", message)
         
     def closeEvent(self, event):
         self.stop_camera()
@@ -303,7 +313,11 @@ class MainWindow(QMainWindow):
     def on_save_settings(self):
         self.settings["alert_delay"] = self.delay_input.value()
         self.settings["camera_index"] = self.camera_input.value()
-        self.settings["model_path"] = self.model_input.text().strip()
+        self.settings["model_path"] = self.model_input.text().strip() or "yolo11n.pt"
         self.settings["sound_on"] = self.sound_input.isChecked()
         save_settings(self.settings)
         QMessageBox.information(self, "Settings", "Settings saved.")
+
+    def show_model_error(self):
+        name = self.settings["model_path"]
+        QMessageBox.warning(self, "Model error", f"Cannot load model file '{name}'. Check Settings, then restart the app.")
