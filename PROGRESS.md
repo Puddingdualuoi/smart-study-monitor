@@ -13,8 +13,8 @@ Daily progress for the Smart Study Monitor project.
 | 1 | Tue 08/12/2026 | Project setup, main window, R1 | ✅ Done | `Day1: 8/12/2026` in the Drive folder |
 | 2–3 | Wed 09/12 – Fri 11/12/2026 | R2, R3, R4, R5 | ✅ Done | `Day2-3: 10-11/12/2026` in the Drive folder |
 | 4 | Fri 11/12/2026 | R6, R7 | ✅ Done | – |
-| 5 | Sat 12/12/2026 | R8, R9 done; Settings tab in progress | 🟡 In progress | – |
-| 6 | Sun 13/12/2026 | R10, README, final demo video | ⬜ Planned | – |
+| 5 | Sat 12/12/2026 | R8, R9, R10, Settings tab, README | ✅ Done | – |
+| 6 | Sun 13/12/2026 | Final 5-minute demo video | ⬜ Planned | – |
 
 ## Required features
 
@@ -29,7 +29,7 @@ Daily progress for the Smart Study Monitor project.
 | R7 | Session stats | ✅ | 4 |
 | R8 | Save sessions | ✅ | 5 |
 | R9 | History screen | ✅ | 5 |
-| R10 | Error handling | ⬜ | |
+| R10 | Error handling | ✅ | 5 |
 
 ---
 
@@ -108,14 +108,22 @@ Daily progress for the Smart Study Monitor project.
 **Done**
 - **R8 – Save sessions:** the `Database` class saves each session to SQLite (`data.db`) when the camera stops. Closing the window while the camera runs also saves the session. All values are passed with `?` placeholders.
 - **R9 – History screen:** table with date, start time, duration, focused %, phone time and alerts, newest first. It refreshes after every saved session and has a Refresh button. Delete asks for confirmation first.
-- Settings tab started: functions to load and save `settings.json`.
+- **Settings tab:** alert delay, camera index, model file and sound on/off, saved to `settings.json` and loaded when the app starts.
+- **R10 – Error handling:** a clear message when the camera is not found, the camera stops sending images, the model file cannot be loaded, or a file is not an image. Without a model the app still opens, so the settings can be corrected.
+- `README.md` with install steps, usage and screenshots.
 
 **Commits**
 - `0d354ca` Save sessions to SQLite
 - `1f1d4ee` Add session history tab
+- `75b2b31` Add settings load and save
+- `12f1c85` Add settings tab
+- `94c4ed4` Add error handling for model and camera
+- `d5f3cba` Ignore late frames after stop and fix placeholder color
+- `1b87ce0` Add README with screenshots
 
 **Problems and fixes**
 - The History table was squeezed into a corner because the layout code was pasted twice. A widget can only have one main layout, so I removed the duplicate.
 - After deleting a row, Qt selected the next row by itself, so a second click on Delete could remove the wrong session. Fixed by clearing the selection after each reload.
+- After Stop, the status card could still show FOCUSED, and the alert sound could start again, because the last frame was still waiting in the signal queue. `on_frame_ready` now ignores frames when there is no running worker.
 
-**Next:** finish the Settings tab, then error handling (R10), README and the final demo video.
+**Next:** record the final 5-minute demo video.
