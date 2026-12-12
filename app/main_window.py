@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         self.image_label = QLabel("Open an image to start")
         self.image_label.setAlignment(Qt.AlignCenter)
         self.image_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)
-        self.image_label.setStyleSheet("background-color: #eeeeee;")
+        self.image_label.setStyleSheet("background-color: #eeeeee; color: #424242;")
         
         self.open_button = QPushButton("Open image")
         self.open_button.clicked.connect(self.open_image)
@@ -224,6 +224,8 @@ class MainWindow(QMainWindow):
         self.alert_sound.stop()
 
     def on_frame_ready(self, image, detections,stats):
+        if self.worker is None:
+            return
         self.detections = detections
         self.show_image(image)
         self.update_object_list(detections)  
