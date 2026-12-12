@@ -12,8 +12,9 @@ Daily progress for the Smart Study Monitor project.
 |---|---|---|---|---|
 | 1 | Tue 08/12/2026 | Project setup, main window, R1 | ✅ Done | `Day1: 8/12/2026` in the Drive folder |
 | 2–3 | Wed 09/12 – Fri 11/12/2026 | R2, R3, R4, R5 | ✅ Done | `Day2-3: 10-11/12/2026` in the Drive folder |
-| 3 | Fri 11/12/2026 | R6, R7 | 🟡 In progress | – |
-| 4 | Fri 11/12/2026 | R8, R9, R10, README | ⬜ Planned | – |
+| 4 | Fri 11/12/2026 | R6, R7 | ✅ Done | – |
+| 5 | Sat 12/12/2026 | R8, R9 done; Settings tab in progress | 🟡 In progress | – |
+| 6 | Sun 13/12/2026 | R10, README, final demo video | ⬜ Planned | – |
 
 ## Required features
 
@@ -24,10 +25,10 @@ Daily progress for the Smart Study Monitor project.
 | R3 | Confidence slider | ✅ | 2–3 |
 | R4 | Live camera | ✅ | 2–3 |
 | R5 | FPS counter | ✅ | 2–3 |
-| R6 | Phone alert | ⬜ | |
-| R7 | Session stats | ⬜ | |
-| R8 | Save sessions | ⬜ | |
-| R9 | History screen | ⬜ | |
+| R6 | Phone alert | ✅ | 4 |
+| R7 | Session stats | ✅ | 4 |
+| R8 | Save sessions | ✅ | 5 |
+| R9 | History screen | ✅ | 5 |
 | R10 | Error handling | ⬜ | |
 
 ---
@@ -83,3 +84,38 @@ Daily progress for the Smart Study Monitor project.
 - Adding `stats` to the signal requires changing three places together: the `Signal(...)` declaration, `emit(...)`, and the slot parameters.
 
 **Next:** FocusTracker state machine and alert sound (R6), session stats (R7).
+
+---
+
+## Day 4 — Fri 11/12/2026
+
+**Done**
+- **R6 – Phone alert:** `FocusTracker` is a state machine with four states: FOCUSED (green), PHONE SEEN (yellow), ALERT (red) and NO PERSON (grey). When a person and a phone are seen together for 10 seconds, the status card turns red and a sound plays until the alert ends or the camera stops. A 1-second grace period stops one missed detection from resetting the timer.
+- **R7 – Session stats:** total time, focused time, phone time and number of alerts, updated live in the Monitor tab.
+
+**Commits**
+- `6b7efa4` Add focus state machine, status card and alert sound
+- `c5765c3` Add session stats
+
+**Problems and fixes**
+- `dt = now = self.last_update` (typed `=` instead of `-`) gave wrong times without any error message. Found it by testing the tracker with fake timestamps.
+- A wrong folder name (`asset` instead of `assets`) made the alert silent, because Qt does not raise an error for a missing sound file.
+
+---
+
+## Day 5 — Sat 12/12/2026
+
+**Done**
+- **R8 – Save sessions:** the `Database` class saves each session to SQLite (`data.db`) when the camera stops. Closing the window while the camera runs also saves the session. All values are passed with `?` placeholders.
+- **R9 – History screen:** table with date, start time, duration, focused %, phone time and alerts, newest first. It refreshes after every saved session and has a Refresh button. Delete asks for confirmation first.
+- Settings tab started: functions to load and save `settings.json`.
+
+**Commits**
+- `0d354ca` Save sessions to SQLite
+- `1f1d4ee` Add session history tab
+
+**Problems and fixes**
+- The History table was squeezed into a corner because the layout code was pasted twice. A widget can only have one main layout, so I removed the duplicate.
+- After deleting a row, Qt selected the next row by itself, so a second click on Delete could remove the wrong session. Fixed by clearing the selection after each reload.
+
+**Next:** finish the Settings tab, then error handling (R10), README and the final demo video.
