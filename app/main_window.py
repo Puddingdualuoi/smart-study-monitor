@@ -3,11 +3,12 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap
 from PySide6.QtMultimedia import QSoundEffect
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QHeaderView, QTableWidget,  QTableWidgetItem)
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QHeaderView, QTableWidget,  QTableWidgetItem , QCheckBox, QFormLayout, QLineEdit, QSpinBox)
 from app.detector import Detector
 from app.camera_worker import CameraWorker
 from app.utils import bgr_to_qimage, draw_detections, format_duration ,read_image
 from app.database import Database
+from app.settings import load_settings, save_settings
 STATUS_COLORS = {
     "FOCUSED": ("#2e7d32", "white"),
     "PHONE SEEN": ("#f9a825", "black"),
@@ -23,7 +24,8 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 650)
         self.original_image = None
         self.current_pixmap = None
-        self.detector = Detector("yolo11n.pt")
+        self.settings = load_settings()
+        self.detector = Detector(self.settings["model_path"])
         self.detections=[]
         self.worker = None
         self.last_state = None
@@ -46,7 +48,8 @@ class MainWindow(QMainWindow):
         self.build_monitor_tab()
         self.build_history_tab()
         self.load_history()
-        
+        self.build_settings_tab()
+
     def build_monitor_tab(self):
         self.image_label = QLabel("Open an image to start")
         self.image_label.setAlignment(Qt.AlignCenter)
@@ -189,7 +192,7 @@ class MainWindow(QMainWindow):
 
     def start_camera(self):
         self.session_start = datetime.now().isoformat(timespec="seconds")
-        self.worker = CameraWorker(self.detector, 0, self.conf_slider.value() / 100)
+        self.worker = CameraWorker(self.detector, self.settings["camera_index"], self.conf_slider.value() / 100, self.settings["alert_delay"])
         self.worker.frame_ready.connect(self.on_frame_ready)
         self.worker.camera_failed.connect(self.on_camera_failed)
         self.worker.start()
@@ -216,7 +219,7 @@ class MainWindow(QMainWindow):
         self.update_object_list(detections)  
         self.fps_label.setText(f"FPS: {stats['fps']:.1f}")
         state = stats["state"]
-        if state == "ALERT" and self.last_state != "ALERT":
+        if state == "ALERT" and self.last_state != "ALERT" and self.settings["sound_on"]:
             self.alert_sound.play()
         elif state != "ALERT" and self.last_state == "ALERT":
             self.alert_sound.stop()
@@ -274,3 +277,33 @@ class MainWindow(QMainWindow):
         row = selected[0].row()
         self.db.delete_session(self.session_ids[row])
         self.load_history()
+
+    def build_settings_tab(self):
+        self.delay_input = QSpinBox()
+        self.delay_input.setRange(1, 300)
+        self.delay_input.setValue(self.settings["alert_delay"])
+        self.camera_input = QSpinBox()
+        self.camera_input.setRange(0, 9)
+        self.camera_input.setValue(self.settings["camera_index"])
+        self.model_input = QLineEdit(self.settings["model_path"])
+        self.sound_input = QCheckBox("Play sound on alert")
+        self.sound_input.setChecked(self.settings["sound_on"])
+        self.save_button = QPushButton("Save")
+        self.save_button.clicked.connect(self.on_save_settings)
+
+        form = QFormLayout(self.settings_tab)
+        form.setContentsMargins(16, 16, 16, 16)
+        form.setSpacing(16)
+        form.addRow("Alert delay (seconds)", self.delay_input)
+        form.addRow("Camera index", self.camera_input)
+        form.addRow("Model file", self.model_input)
+        form.addRow("Sound", self.sound_input)
+        form.addRow(self.save_button)
+
+    def on_save_settings(self):
+        self.settings["alert_delay"] = self.delay_input.value()
+        self.settings["camera_index"] = self.camera_input.value()
+        self.settings["model_path"] = self.model_input.text().strip()
+        self.settings["sound_on"] = self.sound_input.isChecked()
+        save_settings(self.settings)
+        QMessageBox.information(self, "Settings", "Settings saved.")

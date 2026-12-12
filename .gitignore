@@ -2,3 +2,4 @@
 *.pt
 data.db
 __pycache__/
+settings.json
