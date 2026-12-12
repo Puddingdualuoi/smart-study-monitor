@@ -23,3 +23,14 @@ class Database:
             (started_at, ended_at, int(total_sec), int(focused_sec), int(phone_sec), int(alerts)),
         )
         self.conn.commit()
+        
+    def get_sessions(self):
+        rows = self.conn.execute(
+            "SELECT id, started_at, ended_at, total_sec, focused_sec, phone_sec, alerts "
+            "FROM sessions ORDER BY id DESC"
+        )
+        return rows.fetchall()
+    
+    def delete_session(self, session_id):
+        self.conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+        self.conn.commit()

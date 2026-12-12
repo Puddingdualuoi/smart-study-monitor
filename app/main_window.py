@@ -3,7 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QPixmap
 from PySide6.QtMultimedia import QSoundEffect
-from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget,)
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,QListWidget, QMainWindow, QMessageBox, QPushButton,QSizePolicy,QSlider ,QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QHeaderView, QTableWidget,  QTableWidgetItem)
 from app.detector import Detector
 from app.camera_worker import CameraWorker
 from app.utils import bgr_to_qimage, draw_detections, format_duration ,read_image
@@ -44,6 +44,8 @@ class MainWindow(QMainWindow):
         
         self.setCentralWidget(self.tabs)
         self.build_monitor_tab()
+        self.build_history_tab()
+        self.load_history()
         
     def build_monitor_tab(self):
         self.image_label = QLabel("Open an image to start")
@@ -110,6 +112,31 @@ class MainWindow(QMainWindow):
         
         main_layout.addWidget(right_panel)
         
+    def build_history_tab(self):
+        self.history_table = QTableWidget(0, 6)
+        self.history_table.setHorizontalHeaderLabels(["Date", "Start time", "Duration", "Focused %", "Phone time", "Alerts"])
+        self.history_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.history_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.history_table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.history_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+
+        self.refresh_button = QPushButton("Refresh")
+        self.refresh_button.clicked.connect(self.load_history)
+        self.delete_button = QPushButton("Delete")
+        self.delete_button.clicked.connect(self.delete_selected)
+
+        button_row = QHBoxLayout()
+        button_row.addWidget(self.refresh_button)
+        button_row.addWidget(self.delete_button)
+        button_row.addStretch()
+
+        layout = QVBoxLayout(self.history_tab)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(16)
+        layout.addWidget(self.history_table)
+        layout.addLayout(button_row)
+
+
     def open_image(self):
         path, _= QFileDialog.getOpenFileName(self, "Open image", "", "Images (*.jpg *.jpeg *.png)")
         if not path:
@@ -175,6 +202,7 @@ class MainWindow(QMainWindow):
             if t.total_sec > 0:
                 ended = datetime.now().isoformat(timespec="seconds")
                 self.db.save_session(self.session_start, ended, t.total_sec, t.focused_sec, t.phone_sec, t.alerts)
+                self.load_history()
             self.worker = None
         self.set_running(False)
         self.fps_label.setText("FPS: --")
@@ -218,3 +246,31 @@ class MainWindow(QMainWindow):
             f"Phone: {format_duration(stats['phone_sec'])}\n"
             f"Alerts: {stats['alerts']}"
         )
+    def load_history(self):
+        sessions = self.db.get_sessions()
+        self.session_ids = [session[0] for session in sessions]
+        
+        self.history_table.setRowCount(len(sessions))
+        for row, session in enumerate(sessions):
+            session_id, started_at, ended_at, total_sec, focused_sec, phone_sec, alerts = session
+            date, start_time = started_at.split("T")
+            if total_sec > 0:
+                percent = focused_sec / total_sec * 100
+            else:
+                percent = 0
+            values = [date, start_time, format_duration(total_sec), f"{percent:.0f}%", format_duration(phone_sec), str(alerts)]
+            for col, value in enumerate(values):
+                self.history_table.setItem(row, col, QTableWidgetItem(value))
+        self.history_table.clearSelection()
+
+    def delete_selected(self):
+        selected = self.history_table.selectionModel().selectedRows()
+        if not selected:
+            QMessageBox.information(self, "Delete session", "Please select a session first.")
+            return
+        answer = QMessageBox.question(self, "Delete session", "Delete this session? This cannot be undone.")
+        if answer != QMessageBox.Yes:
+            return
+        row = selected[0].row()
+        self.db.delete_session(self.session_ids[row])
+        self.load_history()
